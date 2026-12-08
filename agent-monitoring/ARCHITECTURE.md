@@ -1,81 +1,58 @@
-# Agent Monitoring — архитектура
+# LAN Discovery Agent Monitoring — архитектура
 
-## Слои
+## Компоненты
 
-1. **Existing LAN Discovery** — текущий Flask-сервис на Orange Pi и его обычный сетевой scanner. Он продолжает находить все устройства сети независимо от установки агента.
-2. **Resident Agent** — процесс на каждом управляемом устройстве. Он имеет постоянный UUID, собирает/переиспользует health state, отправляет heartbeat и участвует в обнаружении peers.
-3. **Coordinator API** — HTTP API, встроенный в серверный resident process. Каждый узел с coordinator_capable=true принимает heartbeat и хранит локальную копию реестра.
-4. **Windows Monitor** — отдельный Tkinter-клиент, показывающий только записи реестра агентов.
-5. **Android peer agent** — Kotlin library с WorkManager. Она обнаруживает серверные узлы и отправляет им heartbeat, но в версии 0.1.3 не хостит coordinator API.
+1. Существующий LAN Discovery на Orange Pi продолжает обнаруживать все сетевые устройства.
+2. Resident Agent на управляемых устройствах хранит UUID, собирает/переиспользует health state и отправляет heartbeat.
+3. Coordinator API — HTTP API каждого серверного агента, локальный SQLite registry.
+4. Windows Monitor — отдельный Tkinter-клиент, отображающий записи реестра.
+5. Android peer agent — Kotlin library с WorkManager; не поднимает постоянный HTTP listener.
 
-## Идентичность и данные
+## Реестр и статусы
 
-UUID создаётся один раз при первом запуске и сохраняется в config.json или app-private storage. Записи в реестре индексируются по UUID. IP и MAC хранятся как текущие атрибуты и адресная история. Смена DHCP-адреса, MAC или hostname не создаёт новую сущность.
+SQLite keyed by UUID:
+- agents — идентичность, состояние, last_seen, priority;
+- agent_addresses — история IP/MAC.
 
-Каждый координатор хранит SQLite registry:
-- agents — текущая идентичность, состояние здоровья, last_seen и coordinator priority;
-- agent_addresses — история наблюдавшихся пар IP/MAC.
+Статус вычисляется по last_seen и health_status. Индивидуальный OFFLINE timeout: max(configured timeout, 3 * heartbeat_interval_sec). Linux/Windows: 60/180 секунд. Android: 900/2700 секунд.
 
-Статус вычисляется на чтении:
-- last_seen старше offline_after_sec → offline;
-- свежий heartbeat + health_status=warning → warning;
-- иначе → online.
+## Discovery и coordinator
 
-Порог OFFLINE индивидуален для каждого узла: max(global offline_after_sec, 3 * heartbeat_interval_sec). Linux/Windows с интервалом 60 секунд получают timeout 180 секунд, Android с интервалом 15 минут — не менее 45 минут.
+Серверные узлы отправляют UDP broadcast beacon на порт 37654. Beacon содержит UUID, имя, порт API и priority. Каждый серверный узел:
+- принимает heartbeat на TCP 8766;
+- хранит собственную запись в SQLite;
+- реплицирует heartbeat известным peers с coordinator_capable=true;
+- не отправляет HTTP heartbeat на Android peer-only узлы;
+- выбирает предпочтительного координатора по минимальной паре (priority, UUID).
 
-Heartbeat не заменяет обычное сетевое обнаружение и не утверждает, что устройства без агента выключены.
+Orange Pi priority 10, Eng 20, Lenovo 30, Android peer 40. При разделении сети возможны несколько локальных координаторов: это не консенсусный кластер. После восстановления связи свежие состояния сходятся, но пропущенная во время изоляции история не восстанавливается.
 
-## Peer discovery и coordinator
-
-Серверные узлы отправляют UDP broadcast beacon на порт 37654. Beacon содержит UUID, имя, порт API и priority. Beacon не подписывается и не содержит секретов: это намеренное упрощение для домашней LAN.
-
-Каждый серверный узел:
-- поднимает локальный HTTP API на TCP 8766;
-- регистрирует собственный heartbeat в локальной SQLite;
-- отправляет heartbeat только известным peers с coordinator_capable=true и адресам из статической конфигурации;
-- выбирает предпочтительного координатора как узел с минимальной парой (priority, UUID) среди свежих coordinator-capable peers.
-
-Приоритет Orange Pi — 10, Eng — 20, Lenovo — 30, Android peer — 40. Поэтому Orange Pi предпочтителен, пока доступен. После его исчезновения оставшийся серверный узел с минимальным priority становится предпочтительным координатором. Возвращение Orange Pi восстанавливает его приоритет автоматически.
-
-Это лёгкая схема с несколькими репликами, а не консенсусный кластер. При разделении сети каждая изолированная часть может выбрать собственного координатора и иметь неполный реестр. После восстановления связи peers снова обмениваются heartbeat; текущие состояния сходятся, но история, пропущенная во время полной изоляции, не восстанавливается. Строгая гарантия единственного лидера потребовала бы кворума и дополнительных узлов.
-
-UDP broadcast не проходит через маршрутизаторы и обычно не пересекает VLAN/VPN. Для таких сегментов нужны статические peer URLs в config.json.
-
-Android peer beacon рекламирует coordinator_capable=false. Серверные узлы сохраняют его heartbeat в реестре, но не отправляют HTTP heartbeat обратно на телефон, поскольку в battery-saving режиме Android не держит постоянный HTTP listener.
+UDP broadcast не пересекает маршрутизаторы/VLAN/VPN. Для таких сегментов нужны статические peer URLs.
 
 ## Протокол
 
+- UDP beacon: 37654.
 - HTTP API: TCP 8766.
-- Beacon: UDP 37654.
-- Heartbeat: POST /v1/heartbeat.
-- Реестр: GET /v1/agents.
-- Карточка: GET /v1/agents/{uuid}.
-- Состояние координатора: GET /v1/health.
-- HTTP и UDP работают без аутентификации и шифрования.
-- Сервер ограничивает адреса источников через allowed_subnets; дополнительно нужны host firewall/router ACL.
-- HTTP не скрывает содержимое от наблюдателя в сети. Не публиковать TCP 8766 или UDP 37654 в Интернет.
+- POST /v1/heartbeat.
+- GET /v1/agents.
+- GET /v1/agents/{uuid}.
+- GET /v1/health.
 
-## Граница доверия
-
-Приложения предназначены только для домашней доверенной LAN. В этой модели нет TLS, сертификатов, учётных записей, паролей, общего секрета, HMAC или nonce-аутентификации. Любой участник той же LAN потенциально может подделать heartbeat или состояние устройства. Это явный компромисс простоты; не использовать в гостевых или публичных сетях и при наличии недоверенных клиентов.
+Протокол plain HTTP/UDP без аутентификации и шифрования. allowed_subnets и host firewall ограничивают доступ доверенной домашней LAN. Не публиковать порты в Интернет.
 
 ## Health providers
 
-- Orange Pi: агент читает локальный endpoint LAN Discovery /api/health.
-- Eng: агент читает последнюю запись ENG_HEALTH из журнала существующего eng-health-check.service через journalctl --grep=ENG_HEALTH. Сам health-check продолжает запускаться своим timer.
-- Windows: лёгкие системные показатели памяти и системного диска.
-- Android: WorkManager раз в 15 минут читает battery/storage показатели, не запускает постоянный foreground loop и не дублирует Phone Vault file-index/transfer checks.
+- Orange Pi: GET http://127.0.0.1:8080/api/health.
+- Eng: journalctl -u eng-health-check.service --grep=ENG_HEALTH; используется существующий timer.
+- Lenovo: лёгкие системные показатели.
+- Android: WorkManager раз в 15 минут; battery/storage; coordinator_capable=false.
+
+## Android runtime
+
+Android хранит UUID в app-private SharedPreferences. WorkManager выполняет initial one-shot и периодический запуск с интервалом 15 минут и constraint NetworkType.CONNECTED. При отсутствии IPv4 в разрешённой домашней подсети worker фиксирует outside_home_lan и не отправляет broadcast. На домашней сети он отправляет beacon, слушает серверные peers до 10 секунд и отправляет heartbeat на TCP 8766.
+
+Android не держит foreground service, постоянный wake lock или HTTP listener. UI можно закрыть; WorkManager продолжает работу. Doze и OEM могут задерживать запуск; force-stop прекращает работу до повторного запуска приложения. Android не coordinator-capable в battery-saving профиле.
 
 ## Windows Monitor
 
-Монитор подключается к локальному API Lenovo на 127.0.0.1:8766 и при наличии выбирает текущего координатора. Агент остаётся отдельной фоновой задачей и продолжает работу при закрытии окна Monitor. Кружки строятся только по записям реестра агентов. Щелчок по кружку запрашивает подробную карточку. Настройки прозрачности, always-on-top и выбранных UUID сохраняются отдельно от конфигурации агента.
-
-## Порты и ресурсная модель
-
-- TCP 8766 — API координатора.
-- UDP 37654 — discovery beacon.
-- Windows/Linux heartbeat — 60 секунд; OFFLINE timeout — 180 секунд.
-- Beacon серверных узлов — 10 секунд.
-- Android WorkManager heartbeat — 900 секунд; OFFLINE timeout — не менее 2700 секунд.
-- Android пропускает сетевую активность, если нет IPv4 в настроенной домашней подсети.
-- Агент не запускает nmap и не сканирует диски.
+Монитор подключается к локальному API Lenovo и при наличии выбирает текущего координатора. Резидентный агент работает независимо от окна. UI — компактная прозрачная капсула без фоновой плашки, с тонким контуром и объёмными сферами; сфера показывает последний октет IPv4. Видимое меню позволяет включать и убирать зарегистрированные агентами устройства из панели. Карточка по щелчку показывает имя, полный IP, MAC, тип, платформу, версию, время heartbeat и состояние; сырые health_details/JSON не выводятся.
