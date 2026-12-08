@@ -17,6 +17,7 @@
 - [x] Orange Pi systemd agent installed; backup and restore checks completed before deployment.
 - [x] Eng systemd agent installed and reuses ENG_HEALTH from the existing journal.
 - [x] Lenovo Windows agent installed as a Scheduled Task.
+- [x] Additional Windows 10 node (Retro PC) resident agent installed and visible in the Lenovo registry; a static peer URL was needed because UDP beacon discovery did not expose the Lenovo node to this Windows peer.
 - [x] Windows Firewall rules limited to Private profile / LocalSubnet.
 - [x] Mutual heartbeat visibility verified: all three registries show Orange Pi, Eng and Lenovo online.
 - [x] Failover tested: stopping only the Orange Pi agent for 60 seconds made Eng the coordinator on Eng and Lenovo.
@@ -30,7 +31,7 @@
 - [x] Opacity and always-on-top controls.
 - [x] Closing the Monitor window leaves the resident agent running.
 - [x] Visual screenshot confirms the capsule and menu.
-- [x] Raw health_details JSON and the unhelpful “Problems” block removed from the device card.
+- [x] Kept the “Проблемы:” line in the device card; show concise health_summary only and hide raw health_details JSON.
 - [ ] Verify device-card opening and content by clicking a sphere on the real desktop.
 
 ## Phase D — Android and Phone Vault
