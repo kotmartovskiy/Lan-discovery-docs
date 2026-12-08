@@ -18,9 +18,9 @@
 - [x] Eng systemd agent installed and reuses ENG_HEALTH from the existing journal.
 - [x] Lenovo Windows agent installed as a Scheduled Task.
 - [x] Windows Firewall rules limited to Private profile / LocalSubnet.
-- [x] Mutual discovery and heartbeat visibility verified on the home LAN.
-- [ ] Simulate Orange Pi loss and confirm Eng/Lenovo coordinator takeover.
-- [ ] Restore Orange Pi and confirm preferred coordinator returns automatically.
+- [x] Mutual heartbeat visibility verified: all three registries show Orange Pi, Eng and Lenovo online.
+- [x] Failover tested: stopping only the Orange Pi agent for 60 seconds made Eng the coordinator on Eng and Lenovo.
+- [x] Orange Pi agent restored; Orange Pi became preferred coordinator again. The original LAN Discovery service remained active.
 - [ ] Add monitoring/alerting for stale peers and coordinator changes.
 
 ## Phase C — Windows desktop Monitor
@@ -28,7 +28,8 @@
 - [x] Click opens detailed card.
 - [x] Device selection, opacity and always-on-top controls.
 - [x] Agent and Monitor installed as separate logon tasks; agent remains independent from the window.
-- [ ] Verify UI visually on Lenovo at normal desktop scaling.
+- [x] Monitor window process exists and is visible on Lenovo.
+- [ ] Verify UI visually on Lenovo at normal desktop scaling and click a device card.
 - [ ] Close Monitor window and confirm agent continues running.
 
 ## Phase D — Android and Phone Vault
@@ -36,8 +37,10 @@
 - [x] Implement shared Kotlin library with persistent UUID and WorkManager.
 - [x] Integrate the library into Phone Vault and add a status/control card.
 - [x] Create a standalone Android application using the same library.
-- [x] Build both APKs successfully.
+- [x] Build both debug APKs successfully.
 - [x] Flutter analyze: no issues; Flutter tests: all passed.
+- [x] Phone Vault branch feature/lan-discovery-agent (commit 45bb0eb) pushed to GitHub.
+- [x] Android battery-saving mode is peer-only and advertises coordinator_capable=false; it does not host a persistent HTTP API.
 - [ ] Install and test on Huawei P60 Pro; ADB currently reports no connected device.
 - [ ] Test Doze, reboot, network changes, battery optimization and force-stop behavior.
 - [ ] Optional future mode: foreground HTTP server to make Android coordinator-capable; not enabled in the battery-saving profile.
