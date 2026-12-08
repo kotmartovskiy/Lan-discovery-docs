@@ -24,13 +24,14 @@
 - [ ] Add monitoring/alerting for stale peers and coordinator changes.
 
 ## Phase C — Windows desktop Monitor
-- [x] Vertical Tkinter panel with circles and last IPv4 octet.
-- [x] Click opens detailed card.
-- [x] Device selection, opacity and always-on-top controls.
-- [x] Agent and Monitor installed as separate logon tasks; agent remains independent from the window.
-- [x] Monitor window process exists and is visible on Lenovo.
-- [x] Closing the Monitor window leaves the local API and resident agent running; Monitor was then restarted.
-- [ ] Verify UI visually on Lenovo at normal desktop scaling and click a device card.
+- [x] Compact transparent capsule panel; no rectangular background or title bar.
+- [x] Glossy 3-D status spheres with the last IPv4 octet.
+- [x] Visible menu with separate add-to-panel and remove-from-panel actions for registered agents.
+- [x] Opacity and always-on-top controls.
+- [x] Closing the Monitor window leaves the resident agent running.
+- [x] Visual screenshot confirms the capsule and menu.
+- [x] Raw health_details JSON and the unhelpful “Problems” block removed from the device card.
+- [ ] Verify device-card opening and content by clicking a sphere on the real desktop.
 
 ## Phase D — Android and Phone Vault
 - [x] Inspect Phone Vault Android architecture and existing native MethodChannel integration.
