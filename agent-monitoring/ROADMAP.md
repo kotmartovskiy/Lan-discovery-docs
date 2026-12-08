@@ -29,8 +29,8 @@
 - [x] Device selection, opacity and always-on-top controls.
 - [x] Agent and Monitor installed as separate logon tasks; agent remains independent from the window.
 - [x] Monitor window process exists and is visible on Lenovo.
+- [x] Closing the Monitor window leaves the local API and resident agent running; Monitor was then restarted.
 - [ ] Verify UI visually on Lenovo at normal desktop scaling and click a device card.
-- [ ] Close Monitor window and confirm agent continues running.
 
 ## Phase D — Android and Phone Vault
 - [x] Inspect Phone Vault Android architecture and existing native MethodChannel integration.
