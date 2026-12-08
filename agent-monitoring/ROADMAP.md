@@ -2,17 +2,17 @@
 
 ## Phase A — Core protocol and registry
 - [x] Persistent per-agent UUID.
-- [x] HMAC-SHA256 request authentication with timestamp and nonce.
 - [x] SQLite registry keyed by UUID.
 - [x] IP/MAC history independent from identity.
 - [x] ONLINE / WARNING / OFFLINE state calculation, including per-agent heartbeat timeout.
-- [x] HTTP API for heartbeat, list, detail and coordinator state.
-- [x] Unit tests for registry, authentication and HTTP round-trip.
-- [ ] Full existing Lan-discovery-2.0 test suite after changes.
+- [x] Plain HTTP API for heartbeat, list, detail and coordinator state.
+- [x] Unit tests for registry and HTTP round-trip.
+- [x] Remove HMAC, shared token, timestamp and nonce; use plain LAN protocol by owner decision.
+- [ ] Full existing Lan-discovery-2.0 test suite after final changes.
 - [ ] Review input validation, concurrency and Windows/Linux runtime behavior.
 
 ## Phase B — Coordinator and cross-platform agent
-- [x] UDP beacon discovery with HMAC signature.
+- [x] UDP beacon discovery without cryptographic authentication (trusted-LAN design).
 - [x] Priority-based coordinator selection; Orange Pi is preferred.
 - [x] Replicate each agent heartbeat to known peers.
 - [ ] Validate discovery and replication on the actual home LAN.
@@ -26,11 +26,10 @@
 - [x] Vertical Tkinter panel prototype.
 - [x] Circle with last IPv4 octet and status color.
 - [x] Click opens detailed card.
-- [x] Device selection, opacity and always-on-top controls.
-- [x] Coordinator identity in the panel header.
+- [x] Device selection, opacity and always-on-top controls (manual UI validation still pending).
 - [ ] Verify UI manually on Lenovo at normal desktop scaling.
 - [ ] Install at user logon and confirm agent continues after Monitor closes.
-- [ ] Confirm the inbound firewall rule and peer-to-peer visibility.
+- [ ] Confirm inbound firewall rule and peer-to-peer visibility.
 
 ## Phase D — Android and Phone Vault
 - [ ] Inspect existing Phone Vault Android architecture and background services.
@@ -49,4 +48,4 @@
 - [ ] Disconnect one peer and verify it becomes red only after timeout.
 - [ ] Keep a device online but set health warning; verify yellow.
 - [ ] Confirm devices without the resident module never appear in the Windows column.
-- [ ] Document backup, restore, upgrades, token rotation and removal for all platforms.
+- [ ] Document backup, restore, upgrades and removal for all platforms.
